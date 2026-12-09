@@ -320,6 +320,7 @@ dialog label.opt input{width:20px;height:20px;padding:0;margin:0;accent-color:va
   <div class="grow"></div>
   <button class="btn ghost hide" id="bExport" title="Export this job as a slideshow file">Export<span class="wide"> Slideshow</span></button>
   <button class="btn dark hide" id="bPresent" title="Start the meeting slideshow at this job">&#9654; Present from here</button>
+  <a class="btn ghost" id="bCmd" href="https://twx-command-center.onrender.com" target="_blank" rel="noopener" title="Open TWX Command Center" style="text-decoration:none;display:inline-flex;align-items:center">Command Center</a>
   <button class="sync" id="bSync" type="button" title="Cloud sync" data-s="loading"><i></i><span>Connecting…</span></button>
 </header>
 
@@ -355,9 +356,11 @@ dialog label.opt input{width:20px;height:20px;padding:0;margin:0;accent-color:va
 function msg(t){const b=document.getElementById('boot')||document.body.appendChild(document.createElement('div'));b.id='boot';b.style.cssText='padding:40px;font:600 20px/1.4 sans-serif;color:#1a1a1a;background:#fff3cd;border-left:8px solid #FCB316;margin:30px;position:relative;z-index:50';b.textContent=t}
 window.addEventListener('error',e=>{if(document.getElementById('boot'))msg('Something went wrong loading the app: '+e.message)});
 const SOURCE='<!doctype html>\n'+document.documentElement.outerHTML;
+const COMMAND_CENTER_URL='https://twx-command-center.onrender.com';
 let EMBED=null;/*@@EMBED@@*/
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
+{const c=$('#bCmd');if(c){if(EMBED)c.classList.add('hide');else c.href=COMMAND_CENTER_URL;}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const IS_IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
