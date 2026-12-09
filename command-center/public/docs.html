@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TWX Command Center API</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body { padding: 20px 16px 80px; }
+    .doc { max-width: 880px; margin: 0 auto; }
+    .doc .md { font-size: 15.5px; }
+    .doc .md pre { font-size: 12.5px; }
+    .doc .md h2 { margin-top: 34px; padding-top: 14px; border-top: 1px solid var(--border); }
+  </style>
+  <script>
+    (function () { var t = localStorage.getItem('twx-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); })();
+  </script>
+</head>
+<body>
+  <div class="doc"><p><a href="/">&larr; Back to the app</a> &middot; <a href="/api/docs.md">Raw markdown</a></p><div class="md" id="doc">Loading…</div></div>
+  <script type="module">
+    import { renderMarkdown } from '/md.js';
+    const md = await fetch('/api/docs.md').then((r) => r.text());
+    document.getElementById('doc').innerHTML = renderMarkdown(md);
+  </script>
+</body>
+</html>

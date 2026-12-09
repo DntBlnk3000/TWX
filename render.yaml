@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: twx-command-center
+    runtime: node
+    rootDir: command-center
+    plan: starter # persistent disks need a paid instance
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: twx-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /data
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: API_TOKENS
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: BOT_WEBHOOK_URL
+        sync: false
+      - key: BOT_WEBHOOK_SECRET
+        sync: false

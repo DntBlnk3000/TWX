@@ -1,0 +1,80 @@
+{
+  "jobs": [
+    {
+      "number": "EX1001",
+      "name": "Sample Business Park (Example)",
+      "gc": "Acme General Contractors",
+      "location": "Anytown, US",
+      "status": "active",
+      "contract_value": 1000000,
+      "percent_complete": 50,
+      "notes": "Sample job from seed.sample.json. Replace with your own jobs or provide a local seed.local.json."
+    },
+    {
+      "number": "EX1002",
+      "name": "Example Municipal Water Line",
+      "gc": "Example Builders LLC",
+      "location": "Sample City, US",
+      "status": "active",
+      "contract_value": 500000,
+      "percent_complete": 75,
+      "notes": "Sample active job."
+    },
+    {
+      "number": "EX1003",
+      "name": "Demo Retail Pad Site",
+      "gc": "Demo Construction Co",
+      "location": "Exampleville, US",
+      "status": "closeout",
+      "contract_value": 250000,
+      "percent_complete": 95,
+      "notes": "Sample closeout job."
+    }
+  ],
+  "recurring_tasks": [
+    {
+      "title": "Weekly: file hotel receipts for Sample Business Park",
+      "frequency": "weekly",
+      "job": "EX1001",
+      "is_example": true,
+      "instructions": "**Example task. Edit this to match how you really do it.**\n\nGoal: collect crew lodging receipts from the past 7 days and file them into the job folder.\n\n1. Search the inbox for new emails with hotel receipts or folios from the past 7 days.\n2. Save each receipt as a PDF named `YYYY-MM-DD Hotel - <crew-member>.pdf`.\n3. File them under `Accounting / Travel Receipts` in the job's Dropbox folder.\n4. Skip any receipt already filed.\n5. Post a short summary of how many receipts were filed and any missing nights."
+    },
+    {
+      "title": "Weekly: refresh job progress snapshots",
+      "frequency": "weekly",
+      "job": null,
+      "is_example": true,
+      "instructions": "**Example task. Edit this to match how you really do it.**\n\nGoal: refresh each active job's weekly progress summary.\n\n1. Pull the latest cost and progress report for each active job.\n2. Compare percent complete to TWX Command Center (`GET /api/jobs`) and post suggestions for any variances.\n3. Post a run result summarizing jobs updated and anything that needs attention."
+    }
+  ],
+  "skills": [
+    {
+      "name": "File Weekly Crew Hotel Receipts",
+      "slug": "file-crew-hotel-receipts",
+      "trigger_phrases": ["file hotel receipts", "crew hotel receipts", "lodging receipts"],
+      "goal": "Collect crew hotel folios from email and file them in the right job folder with consistent naming.",
+      "inputs": "Job number or name, date range (defaults to last 7 days).",
+      "rules": "1. Search Outlook for hotel folio or receipt emails from the past 7 days.\n2. Verify the stay matches a crew member on the target job.\n3. Rename each PDF to `YYYY-MM-DD Hotel - <name>.pdf`.\n4. Upload to Dropbox under `<Job Folder>/Accounting/Travel Receipts/`.\n5. Skip duplicates and report a brief summary of filed receipts and missing nights.",
+      "expected_output": "PDFs filed in Dropbox plus a short markdown summary listing count filed and any missing folios.",
+      "example_result": "Filed **4** receipts to `EX1001 / Accounting / Travel Receipts`.\n\n- Missing folio: 2026-12-03 (Crew A)",
+      "tools": ["Outlook", "Dropbox"],
+      "jobs": ["EX1001"],
+      "taught_by": "owner",
+      "status": "approved"
+    },
+    {
+      "name": "Draft RFI Follow-Up Email",
+      "slug": "draft-rfi-follow-up",
+      "trigger_phrases": ["rfi follow up", "chase open rfi", "follow up on rfi"],
+      "goal": "Draft a concise follow-up email to the GC for any RFI open longer than 5 business days.",
+      "inputs": "Job number, RFI number, and original submission date.",
+      "rules": "1. Look up the RFI details and open date in Procore.\n2. Find the GC Project Manager in Command Center contacts for the job.\n3. Draft a polite, short Outlook email citing the RFI number, topic, and schedule impact.\n4. Do not send automatically; save as a draft for review.",
+      "expected_output": "Outlook draft email ready for one-click review and send.",
+      "example_result": "Draft created in Outlook for RFI #14 on EX1001 (sent 7 business days ago).",
+      "tools": ["Procore", "Outlook"],
+      "jobs": [],
+      "taught_by": "hermes",
+      "status": "draft"
+    }
+  ]
+}
