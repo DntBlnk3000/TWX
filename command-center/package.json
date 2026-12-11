@@ -1,0 +1,23 @@
+{
+  "name": "twx-command-center",
+  "version": "1.0.0",
+  "description": "TWX Command Center - jobs, contacts, to-dos and recurring work for Timber Wolf Excavating",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "demo": "node --disable-warning=ExperimentalWarning scripts/demo-data.js"
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}
