@@ -189,6 +189,17 @@ img{-webkit-user-drag:none}
   .tray{grid-template-columns:repeat(5,1fr)}
   .grid{padding-left:5vw;padding-right:5vw}.hero,.sec,.mlist{padding-left:5vw;padding-right:5vw}
 }
+/* presentation: photo panel is fully hidden and the map uses the space it freed.
+   Changing the grid tracks matters — display:none alone leaves an empty row or column (a blank band). */
+#editor.presenting{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 118px}
+#editor.presenting .side{display:none}
+#editor.presenting .mtop{right:max(100px,calc(88px + env(safe-area-inset-right)))}
+.present-exit{position:absolute;z-index:7;top:12px;right:max(12px,env(safe-area-inset-right));height:44px;min-width:44px;padding:0 14px;border:0;cursor:pointer;background:rgba(26,26,26,.82);color:#fff;font-weight:800;font-size:14px;letter-spacing:.5px;text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,.28);touch-action:manipulation}
+.present-exit:hover,.present-exit:active{background:var(--amber);color:var(--ink)}
+#editor:not(.presenting) .present-exit{display:none}
+@media (max-width:1000px){
+  #editor.presenting{grid-template-rows:minmax(0,1fr) 96px}
+}
 
 /* map markers */
 .mk{cursor:pointer}
@@ -503,12 +514,93 @@ function syncLegacy(p){const f=p.maps[0];p.mapId=f?f.id:null;p.mapW=f?f.w:0;p.ma
 function sortPins(){const ix={};P.maps.forEach((m,i)=>ix[m.id]=i);P.pins.sort((a,b)=>(ix[a.m]??0)-(ix[b.m]??0))}
 const mapPins=id=>P.pins.filter(p=>p.m===id);
 
+/* presentation mode: hide the photo panel so the site map fills the screen.
+   Browser fullscreen is optional (iPad Safari often has no Fullscreen API) — the layout does not depend on it. */
+let mapRO=null,mapPresentFs=false,fitExitTicks=0,presentExitAt=0;
+function presentOn(){return $('#editor')&&$('#editor').classList.contains('presenting')}
+function presentQuery(){try{return new URLSearchParams(location.search).get('present')==='1'}catch(e){return false}}
+function setPresentQuery(on){
+  const u=new URL(location.href);
+  if(on)u.searchParams.set('present','1');else u.searchParams.delete('present');
+  const next=u.pathname+u.search+u.hash;
+  if(next!==location.pathname+location.search+location.hash)history.replaceState(null,'',next);
+}
+// whole map in the normal editor; in presentation the drawing covers the stage so the gray around it is gone
+function viewForStage(){
+  const w=scene.svg.clientWidth||1,h=scene.svg.clientHeight||1,m=scene.map;
+  if(presentOn()&&m){const k=Math.max(w/m.w,h/m.h);return{k,x:(w-m.w*k)/2,y:(h-m.h*k)/2}}
+  return scene.fit();
+}
+function syncPresentBtn(){
+  const b=$('#bFullMap'),on=presentOn();if(!b)return;
+  b.setAttribute('aria-pressed',on?'true':'false');
+  b.classList.toggle('amber',!on);b.classList.toggle('ghost',on);
+  b.textContent=on?'Show photos':'Full map';
+  b.title=on?'Show the photo panel (Esc)':'Hide the photo panel so the map fills the screen (P). Add ?present=1 to the address to open this way.';
+}
+function bindMapSize(){
+  if(mapRO){mapRO.disconnect();mapRO=null}
+  const svg=$('#msvg');if(!svg||!window.ResizeObserver)return;
+  mapRO=new ResizeObserver(()=>{
+    if(!scene||scene.svg!==svg||!mapObj||!P||$('#show'))return;
+    if(!presentOn()&&fitExitTicks<=0)return;
+    const w=svg.clientWidth,h=svg.clientHeight;
+    if(w<2||h<2)return;
+    if(Math.abs(w-(svg._pw||0))<2&&Math.abs(h-(svg._ph||0))<2)return;
+    svg._pw=w;svg._ph=h;view=viewForStage();refreshMap();
+  });
+  mapRO.observe(svg);
+}
+// refit after the grid (and, when it was on, the browser fullscreen) has the new size, so the drawing doesn't stay in the old corner
+function armFit(){
+  const svg=scene&&scene.svg;if(svg){svg._pw=0;svg._ph=0}
+  if(!presentOn()){fitExitTicks++;setTimeout(()=>{fitExitTicks=Math.max(0,fitExitTicks-1)},1200)}
+  const job=P;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(P!==job||!scene||!mapObj||$('#show'))return;
+    const s=scene.svg,w=s.clientWidth,h=s.clientHeight;if(w<2||h<2)return;
+    s._pw=w;s._ph=h;view=viewForStage();refreshMap();
+  }));
+}
+function tryPresentFs(){
+  if(IS_IOS||mapPresentFs)return;
+  const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+  if(!req||document.fullscreenElement||document.webkitFullscreenElement)return;
+  let p;try{p=req.call(el)}catch(e){return}
+  mapPresentFs=true;
+  if(p&&p.catch)p.catch(()=>{mapPresentFs=false});
+}
+function endPresentFs(){
+  if(!mapPresentFs)return;mapPresentFs=false;
+  const fs=document.fullscreenElement||document.webkitFullscreenElement,exit=document.exitFullscreen||document.webkitExitFullscreen;
+  if(fs&&exit)exit.call(document).then(()=>armFit()).catch(()=>armFit());
+}
+function setMapPresent(on,gesture){
+  const ed=$('#editor');if(!ed||ed.classList.contains('hide'))return;
+  on=!!on;if(presentOn()===on)return;
+  ed.classList.toggle('presenting',on);
+  setPresentQuery(on);views={};
+  syncPresentBtn();
+  if(!on)presentExitAt=Date.now();
+  if(on){if(gesture)tryPresentFs()}else endPresentFs();
+  armFit();
+}
+function toggleMapPresent(gesture){setMapPresent(!presentOn(),gesture)}
+function onPresentFs(){
+  const fs=document.fullscreenElement||document.webkitFullscreenElement;
+  if(!fs&&mapPresentFs&&presentOn())setMapPresent(false);
+}
+document.addEventListener('fullscreenchange',onPresentFs);
+document.addEventListener('webkitfullscreenchange',onPresentFs);
+
 /* ================= HOME (PMs) → PM (meeting dates) → meeting (jobs) ================= */
 let curPM=null,curMeeting=null,origin=null,curPMName='';
 const shortDate=d=>{if(!d)return'';const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).toLocaleDateString(undefined,{month:'short',day:'numeric'}).toUpperCase()};
 const numDate=d=>{if(!d)return'No date';const [y,m,dd]=d.split('-').map(Number);return`${m}.${dd}.${String(y).slice(2)}`};
 function chrome(mode,title){
   flushSave();
+  // leaving a job drops browser fullscreen; ?present=1 stays so the next job still opens with the panel hidden
+  if(mode!=='editor'&&presentOn()){$('#editor').classList.remove('presenting');endPresentFs()}
   $('#editor').classList.toggle('hide',mode!=='editor');$('#home').classList.toggle('hide',mode==='editor');
   ['#pname','#pmeet'].forEach(s=>$(s).classList.toggle('hide',mode!=='editor'));$('#topTitle').classList.toggle('hide',mode==='editor');
   $('#bExport').classList.toggle('hide',mode!=='editor');$('#bPresent').classList.toggle('hide',mode!=='editor');
@@ -813,7 +905,10 @@ async function openProject(id){
   }finally{if(opening===id)opening=null}
 }
 function buildEditor(){
-  chrome('editor');$('#pname').value=P.name;fillMeetingPicker();
+  chrome('editor');
+  $('#editor').classList.toggle('presenting',presentQuery());
+  const on=presentOn();
+  $('#pname').value=P.name;fillMeetingPicker();
   $('#editor').innerHTML=`
   <div class="stage" id="stage">
     <svg id="msvg"></svg>
@@ -825,9 +920,11 @@ function buildEditor(){
         <label>Marker size <input type="range" id="szr" min="0.5" max="2.5" step="0.1"></label>
         <button class="btn sm ghost" id="bRepl" title="Swap in a new image for the map on screen. Markers stay put.">Replace map</button>
         <button class="btn sm dark" id="bAddMap" title="Add another site map, e.g. a building floor plan">+ Add site map</button>
+        <button class="btn sm ${on?'ghost':'amber'}" id="bFullMap" aria-pressed="${on}" title="${on?'Show the photo panel (Esc)':'Hide the photo panel so the map fills the screen (P). Add ?present=1 to the address to open this way.'}">${on?'Show photos':'Full map'}</button>
       </div>
     </div>
     <div class="hint" id="hint"></div>
+    <button type="button" id="bPresentExit" class="present-exit" title="Exit presentation (Esc)">Exit</button>
   </div>
   <div class="strip"><div class="lab">Slide<br>order</div><div class="chips" id="chips"></div></div>
   <aside class="side">
@@ -837,8 +934,9 @@ function buildEditor(){
     <div class="detail" id="detail"></div>
   </aside>`;
   scene=new Scene($('#msvg'));
+  bindMapSize();
   $('#szr').value=P.size||1;
-  if(mapObj){const job=P;scene.setMap(mapObj);requestAnimationFrame(()=>{if(P!==job)return;view=scene.fit();refreshAll()})}   // skip if the job was left before the next frame
+  if(mapObj){const job=P;scene.setMap(mapObj);requestAnimationFrame(()=>{if(P!==job)return;view=viewForStage();refreshAll()})}   // skip if the job was left before the next frame
   refreshAll();
 }
 function refreshAll(){
@@ -866,7 +964,8 @@ function switchMap(id){
   closeMapMenu();
   if(curMap&&curMap!==id)views[curMap]=view;
   curMap=id;mapObj=mapObjs[id];scene.setMap(mapObj);
-  view=views[id]||scene.fit();
+  // a view remembered at the old size would sit in the corner and leave a blank band
+  view=presentOn()?viewForStage():(views[id]||scene.fit());
   refreshAll();
 }
 function closeMapMenu(){const m=$('#mmenu');if(m)m.remove()}
@@ -951,6 +1050,8 @@ $('#editor').addEventListener('click',async e=>{
   if(id==='bAddF')return $('#fileFolder').click();
   if(id==='zIn')return zoomBy(1.4);if(id==='zOut')return zoomBy(1/1.4);
   if(id==='zFit'){view=scene.fit();return refreshMap()}
+  if(id==='bFullMap')return toggleMapPresent(true);
+  if(id==='bPresentExit')return setMapPresent(false);
   if(id==='rotL'||id==='rotR'){const p=pinOf(sel);p.a=((p.a+(id==='rotR'?15:-15))%360+360)%360;refreshMap();save();return}
   if(id==='mvL'||id==='mvR'){const p=pinOf(sel),i=P.pins.indexOf(p),j=i+(id==='mvR'?1:-1);if(j>=0&&j<P.pins.length&&P.pins[j].m===p.m){[P.pins[i],P.pins[j]]=[P.pins[j],P.pins[i]];save();refreshAll()}return}
   if(id==='rmPin')return removePin(sel);
@@ -983,8 +1084,15 @@ async function removePhoto(id){
 }
 document.addEventListener('keydown',e=>{
   if(!P||$('#show')||e.target.matches('input,textarea,select'))return;
+  if((e.key==='p'||e.key==='P')&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!document.querySelector('dialog[open]')){
+    e.preventDefault();toggleMapPresent(true);return;
+  }
   if((e.key==='Delete'||e.key==='Backspace')&&sel&&pinOf(sel)){e.preventDefault();removePin(sel)}
-  if(e.key==='Escape'){closeMapMenu();sel=null;refreshAll()}
+  if(e.key==='Escape'){
+    if(presentOn()){if($('#mmenu')){closeMapMenu();return}setMapPresent(false);return}
+    if(Date.now()-presentExitAt<400)return;   // Esc that left fullscreen already closed presentation
+    closeMapMenu();sel=null;refreshAll();
+  }
 });
 $('#pname').addEventListener('input',e=>{if(P){P.name=e.target.value;save()}});
 /* Enter = save and move on. Dialog Cancel buttons are type=button, so Enter in a dialog now presses Create. */
@@ -1061,7 +1169,11 @@ document.addEventListener('pointerdown',e=>{if($('#mmenu')&&!(e.target.closest&&
 document.addEventListener('pointerup',endPointer);
 document.addEventListener('pointercancel',endPointer);
 document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('#msvg'))e.preventDefault()});
-window.addEventListener('resize',()=>{if(scene&&mapObj&&P&&!$('#show'))refreshMap()});
+window.addEventListener('resize',()=>{
+  if(!(scene&&mapObj&&P)||$('#show'))return;
+  if(presentOn()||fitExitTicks>0){const s=scene.svg,w=s.clientWidth,h=s.clientHeight;if(w>2&&h>2){s._pw=w;s._ph=h;view=viewForStage()}}
+  refreshMap();
+});
 
 /* ---- reorder slides by dragging (mouse); touch uses the Earlier / Later buttons ---- */
 let dragI=null;
